@@ -1,3 +1,4 @@
+import { RequestOrder } from "./request-order";
 import { SessionCount } from "./session-count";
 import { MusicSongTitle, type MusicVideoIndicator } from "./music-song-title";
 import { soundSourceAllowed } from "./sound-sources";
@@ -494,6 +495,7 @@ function rememberedSoundMuted(space: string) {
 
 function App() {
   const [snapshot, setSnapshot] = useState<Snapshot>();
+  const refreshOrder = useRef(new RequestOrder());
   const preferenceVersion = useRef(0);
   const pendingPreferences = useRef(0);
   const preferenceQueue = useRef<Promise<void>>(Promise.resolve());
@@ -1331,15 +1333,18 @@ function App() {
   }, [snapshot, cycledArtwork, panel, shuffleOpen, mediaInfoOpen, themeOpen, favoritePicker]);
 
   async function refresh() {
+    const sequence = refreshOrder.current.begin();
     const version = preferenceVersion.current;
     const preferencesWerePending = pendingPreferences.current > 0;
     try {
       const next = await api<Snapshot>(spaceApi());
+      if (!refreshOrder.current.accept(sequence)) return;
       setSnapshot(current => current && (preferencesWerePending || pendingPreferences.current > 0 || version !== preferenceVersion.current)
         ? { ...next, state: { ...next.state, mediaInfo: current.state.mediaInfo, showSongInfo: current.state.showSongInfo, showAlbumArt: current.state.showAlbumArt, showLogo: current.state.showLogo } }
         : next);
       setError(undefined);
     } catch (err) {
+      if (!refreshOrder.current.accept(sequence)) return;
       setError(err instanceof Error ? err.message : "Unable to load display");
     }
   }
@@ -2574,7 +2579,7 @@ function SessionTimer({ snapshot }: { snapshot?: Snapshot }) {
       aria-hidden="true"
       style={{
         "--session-timer-size": `${timerConfig?.size ?? 42}px`,
-        "--session-timer-count-size": `${countConfig?.mode === "large" ? 32 : countConfig?.font_size ?? 13}px`,
+        "--session-timer-count-size": `${countConfig?.font_size ?? (countConfig?.mode === "large" ? 32 : 13)}px`,
         "--session-timer-duration": `${Math.max(1, interval)}s`
       } as React.CSSProperties}
     >

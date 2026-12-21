@@ -1,3 +1,4 @@
+import { DisplayWork, ScanImages } from "./display-work.js";
 import { soundSessionIdentity, soundSessionContinuous, soundUserIdentity, playbackSessionKey } from "./sound-sessions.js";
 import { SessionStarts } from "./session-starts.js";
 import { playbackOwner, userAvatar, dedupePlaybackCandidates } from "./user-presentation.js";
@@ -956,7 +957,11 @@ app.get(/.*/, (_req, res) => {
   res.sendFile(path.join(publicDir, "index.html"));
 });
 
-async function buildSnapshot(space: string, displayConfig: DisplayConfig): Promise<DisplaySnapshot> {
+const displayWork = new DisplayWork<DisplaySnapshot>();
+function buildSnapshot(space: string, displayConfig: DisplayConfig): Promise<DisplaySnapshot> {
+  return displayWork.run(space, () => buildSnapshotOnce(space, displayConfig));
+}
+async function buildSnapshotOnce(space: string, displayConfig: DisplayConfig): Promise<DisplaySnapshot> {
   const frozenAt = editorClock.frozenAt(space);
   const held = editorSnapshots.get(space);
   if (frozenAt !== undefined && held) {
@@ -2313,6 +2318,11 @@ async function runGridCacheScan(port: number, reason: string) {
 
 async function performGridCacheScan(port: number, reason: string) {
   const startedAt = Date.now();
+  const scanImages = new ScanImages();
+  const warm = (url: string) => scanImages.warm(url, async () => {
+    await yieldScanToDisplays();
+    return warmGridImage(port, url);
+  });
   let scanned = 0;
   let warmed = 0;
   logger.info(`Library scan ${reason} starting`);
@@ -2323,7 +2333,7 @@ async function performGridCacheScan(port: number, reason: string) {
   let libraryScanned=0;
   for (const item of libraryItems) {
     for(const space of Object.keys(config.spaces))setLibraryScanProgress(space,{active:true,completed:false,source:"library",currentLibrary:"Library",percent:Math.round(libraryScanned/libraryItems.length*100),scanned:libraryScanned,total:libraryItems.length,warmed:libraryScanned,updatedAt:Date.now()});
-    if (item.thumbUrl) await warmGridImage(port,item.thumbUrl);
+    if (item.thumbUrl) await warm(item.thumbUrl);
     libraryScanned++;
   }
   for(const space of Object.keys(config.spaces))setLibraryScanProgress(space,{active:false,completed:true,source:"library",currentLibrary:"Library",percent:100,scanned:libraryScanned,total:libraryItems.length,warmed:libraryScanned,updatedAt:Date.now()});
@@ -2344,10 +2354,12 @@ async function performGridCacheScan(port: number, reason: string) {
         active: true, completed: false, source, percent: 0,
         scanned: 0, total: 0, warmed: 0, updatedAt: Date.now()
       });
+      await yieldScanToDisplays();
       const libraries = await browseLibrariesForScan(source, displayConfig);
       const batches: Array<{ library: { id: string; name: string; type?: string }; items: Array<{ artwork?: ArtworkRef; thumbUrl?: string }> }> = [];
       let sourceTotal = 0;
       for (const library of libraries) {
+        await yieldScanToDisplays();
         const items = await browseItemsForScan(source, displayConfig, library.id, library.type ?? "");
         const cacheableItems = items.filter((item) => item.artwork?.backdropUrl ?? item.thumbUrl);
         sourceTotal += cacheableItems.length;
@@ -2376,7 +2388,7 @@ async function performGridCacheScan(port: number, reason: string) {
           scanned += 1;
           sourceScanned += 1;
           libraryScanned += 1;
-          if (await warmGridImage(port, imageUrl)) {
+          if (await warm(imageUrl)) {
             warmed += 1;
             sourceWarmed += 1;
             libraryWarmed += 1;
@@ -2539,6 +2551,14 @@ function cronValues(field: string | undefined, min: number, max: number) {
 
 function range(min: number, max: number) {
   return Array.from({ length: max - min + 1 }, (_value, index) => min + index);
+}
+
+async function yieldScanToDisplays() {
+  // Pace background requests and let active display snapshots finish first.
+  // Bound the wait so scans still progress with a continuously busy display.
+  await delay(100);
+  const deadline = Date.now() + 1000;
+  while (displayWork.active && Date.now() < deadline) await delay(50);
 }
 
 async function warmGridImage(port: number, imageUrl: string) {

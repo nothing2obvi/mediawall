@@ -45,3 +45,26 @@ test("external music uses matching Jellyfin artist artwork through aliases befor
  const result=await resolver.resolveExternal({source:'spotify',user:'bob',artist:'Alias',playing:true,paused:false,title:'Song'});
  assert.equal(result.artwork?.source,'jellyfin');assert.match(result.artwork?.logoUrl??'',/artist\/Logo/);assert.equal(result.artwork?.backdropCount,2);assert.equal(fetched.mock.callCount(),0);
 });
+
+for (const seriesAvailable of [true, false]) {
+  test(`episode title stays separate from series artwork when series lookup ${seriesAvailable ? "succeeds" : "fails"}`, async t => {
+    const cfg=loadConfig();cfg.jellyfin.url="http://jellyfin.test";cfg.jellyfin.api_key="fixture";
+    const client=new JellyfinClient(cfg);const space=Object.values(cfg.spaces)[0]!;
+    const episode={Id:"episode",Type:"Episode",Name:"The Episode Title",SeriesId:"series",SeriesName:"The Series",ParentIndexNumber:2,IndexNumber:3};
+    t.mock.method(client as any,"getItem",async () => {
+      if (!seriesAvailable) throw new Error("unavailable");
+      return {Id:"series",Type:"Series",Name:"The Series",ImageTags:{Logo:"logo"},BackdropImageTags:["backdrop"]};
+    });
+    t.mock.method(client as any,"findSeries",async()=>undefined);
+    t.mock.method(client,"userAvatarUrl",async()=>undefined);
+    const result=await (client as any).nowPlayingFromSession({Id:"session",UserName:"bob",NowPlayingItem:episode,PlayState:{}},space,"Shows");
+    assert.equal(result.title,"The Episode Title");
+    assert.equal(result.seriesName,"The Series");
+    assert.equal(result.seasonNumber,2);assert.equal(result.episodeNumber,3);
+    if (seriesAvailable) {
+      assert.equal(result.artwork.itemId,"series");
+      assert.equal(result.logoText,"The Series");
+      assert.match(result.artwork.backdropUrl,/series\/Backdrop/);
+    }
+  });
+}

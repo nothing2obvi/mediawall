@@ -140,6 +140,7 @@ spaces:
         size: 42
       session_count:
         mode: small
+        font_size: 13
       user_transition:
         enabled: true
         duration_seconds: 5

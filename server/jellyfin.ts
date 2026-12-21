@@ -118,7 +118,8 @@ export class JellyfinClient {
       const item = entry.NowPlayingItem;
       return jellyfinUserAllowed(userName, displayConfig.jellyfin)
         && (includeAllUsers || userName?.toLowerCase() === displayConfig.source_user.toLowerCase())
-        && item;
+        && item
+        && !isTrailer(item);
     });
     const playbacks: NowPlayingState[] = [];
     for (const session of activeSessions) {
@@ -198,7 +199,7 @@ export class JellyfinClient {
         sessionKey,
         activityAt,
         playbackPositionTicks,
-        title: displayItem.Name ?? item.Name,
+        title: item.Type === "Episode" ? item.Name : displayItem.Name ?? item.Name,
         ...(item.Type === "MusicVideo" ? {
           artist: displayItem.Artists?.[0] ?? displayItem.ArtistItems?.[0]?.Name ?? displayItem.AlbumArtist,
           artists: displayItem.Artists ?? displayItem.ArtistItems?.map((artist: JellyfinItem) => artist.Name).filter(Boolean),
@@ -1153,4 +1154,9 @@ function fallbackArtworkForTitle(title: string, mediaType: string): ArtworkRef {
 
 function isLiveChannel(item: JellyfinItem) {
   return item.Type === "TvChannel" || item.Type === "Channel" || (item.Type === "Program" && Boolean(item.ChannelId));
+}
+
+// Use Jellyfin's classification, not title/path guesses or parent trailer counts.
+function isTrailer(item: JellyfinItem) {
+  return [item.Type, item.ExtraType].some(value => typeof value === "string" && value.trim().toLowerCase() === "trailer");
 }

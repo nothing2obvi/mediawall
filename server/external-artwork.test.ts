@@ -498,3 +498,25 @@ for (const preference of ["local","fetched"] as const) test(`legacy ${preference
  const result=await resolver.resolveExternal(state());assert.equal(local.mock.callCount(),0);
  assert.equal(result.artwork?.backdropUrl,preference === "local" ? localArtwork.backdropUrl : "/fetched");assert.equal(result.artwork?.logoUrl,"/provider-logo");
 });
+
+for (const preference of ["local", "fetched", undefined] as const) {
+  test(`incoming album cover skips all album lookups with preference ${preference ?? "ordered"}`, async t => {
+    const root = await fsp.mkdtemp(path.join(os.tmpdir(), "mediawall-source-cover-"));
+    t.after(() => fsp.rm(root, { recursive: true, force: true }));
+    const cfg = config(root, "local");
+    cfg.external_music.artwork.preference = preference;
+    cfg.external_music.artwork.order = ["fetched", "jellyfin", "local"];
+    const clients = localClients();
+    const resolver = new ExternalArtworkResolver(cfg, clients.jellyfin as never, clients.subsonic as never, root);
+    const jellyfin = t.mock.method(clients.jellyfin, "albumCoverForName", async () => { throw new Error("Unexpected album lookup"); });
+    const local = t.mock.method(clients.subsonic, "albumCoverForName", async () => { throw new Error("Unexpected album lookup"); });
+    const fetched = t.mock.method(resolver as any, "resolveFetchedAlbum", async () => { throw new Error("Unexpected provider album lookup"); });
+    t.mock.method(resolver as any, "resolveFetchedArtist", async () => localArtwork);
+    const url = "https://coverartarchive.org/release/example/front?size=500";
+    const result = await resolver.resolveExternal(state({ album: "Album", albumArtUrl: url }));
+    assert.equal(result.albumArtUrl, url);
+    assert.equal(jellyfin.mock.callCount(), 0);
+    assert.equal(local.mock.callCount(), 0);
+    assert.equal(fetched.mock.callCount(), 0);
+  });
+}

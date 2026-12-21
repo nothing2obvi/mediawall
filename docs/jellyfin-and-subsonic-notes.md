@@ -113,3 +113,5 @@ Each space can optionally include or exclude actual Jellyfin usernames under `je
 Subsonic artwork defaults to `jellyfin -> local -> fetched`, including when the artwork block is omitted. Jellyfin is optional; unavailable sources and those disabled by `jellyfin_fallback` or `local_files` are skipped. Set `subsonic.artwork.order` to change priority. Fetched sources use MediaWall’s `image_providers` settings, never Jellyfin’s private provider keys.
 
 Music-video titles show `[MV]` after the quoted song name by default. Use `display.music_video_indicator.enabled: false` to hide it, or change `display.music_video_indicator.text` in a space. The label hides along with the song title.
+
+Jellyfin playback marked as a trailer is ignored automatically. It won’t appear in Now Playing, count as an active session, or trigger a user transition or start sound. Movies and episodes remain eligible even when they have trailers attached.

@@ -67,3 +67,24 @@ test("track-end grace can be disabled", (t) => {
   t.mock.method(Date, "now", () => 1_300_000);
   assert.equal(value.activePlaybacks("listener").length, 0);
 });
+
+for (const field of ["release_image_url", "album_art_url", "albumart", "cover_art_url", "coverart", "artwork_url"]) {
+  test(`incoming ${field} artwork survives playing_now unchanged`, () => {
+    const value = receiver();
+    const payload = event("Song");
+    Object.assign(payload.payload[0]!.track_metadata.additional_info, { [field]: "https://coverartarchive.org/release/example/front?size=500" });
+    value.receiveSubmitListens("first", payload);
+    assert.equal(value.activePlaybacks("listener")[0]!.albumArtUrl, "https://coverartarchive.org/release/example/front?size=500");
+  });
+}
+test("invalid incoming artwork doesn't suppress fallback or another usable field", () => {
+  for (const invalid of ["not a URL", "javascript:alert(1)", "file:///private/cover.jpg"]) {
+    const value = receiver(); const payload = event("Song");
+    Object.assign(payload.payload[0]!.track_metadata.additional_info, { release_image_url: invalid });
+    value.receiveSubmitListens("first", payload);
+    assert.equal(value.activePlaybacks("listener")[0]!.albumArtUrl, undefined);
+    Object.assign(payload.payload[0]!.track_metadata.additional_info, { album_art_url: "https://service.test/cover.jpg" });
+    value.receiveSubmitListens("first", payload);
+    assert.equal(value.activePlaybacks("listener")[0]!.albumArtUrl, "https://service.test/cover.jpg");
+  }
+});

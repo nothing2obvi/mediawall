@@ -7,11 +7,11 @@ See the [Configuration Reference](configuration-reference.md) for every setting 
 ### Environment Variables
 
 ```env
-JELLYFIN_URL=http://jellyfin.example.local:8096
+JELLYFIN_URL=http://media.example.com
 JELLYFIN_API_KEY=replace-with-a-jellyfin-admin-api-key
 JELLYFIN_BOB_USER=bob-jellyfin
 
-SUBSONIC_URL=http://navidrome.example.local:4533
+SUBSONIC_URL=http://media.example.com
 SUBSONIC_BOB_USER=bob-navidrome
 SUBSONIC_BOB_PASSWORD=replace-with-a-subsonic-password
 
@@ -207,6 +207,7 @@ spaces:
         size: 42
       session_count:
         mode: small
+        font_size: 13
       user_transition:
         enabled: true
         duration_seconds: 5

@@ -201,3 +201,7 @@ A new `playing_now` updates the current track for that user/service; repeated up
 First-play events are now tracked independently per space and can become eligible again after continuous-session inactivity. One display no longer consumes another's event. Existing sound switches, quiet hours, user tones, and transition settings still apply; browsers may require an initial tap before allowing audio.
 
 This limitation is verified against Multi-Scrobbler's [ListenBrainz client](https://github.com/FoxxMD/multi-scrobbler/blob/master/src/backend/scrobblers/ListenbrainzScrobbler.ts), [outgoing payload](https://github.com/FoxxMD/multi-scrobbler/blob/master/src/backend/common/vendor/listenbrainz/lzUtils.ts), and [Spotify source](https://github.com/FoxxMD/multi-scrobbler/blob/master/src/backend/sources/SpotifySource.ts). Sources that report actual pause/stale state use `now_playing.session_cleanup.paused_after_seconds`, now defaulting to 5; explicit values are preserved. That setting cannot manufacture a Spotify pause signal.
+
+### Album covers supplied by the source
+
+If a `playing_now` payload includes an HTTP(S) album-cover URL, MediaWall uses it before looking up an album cover itself. This also applies to artwork added by an upstream transform, if that URL reaches the payload. Multi-Scrobbler transforms aren't required. MediaWall still resolves artist backdrops and logos using your configured artwork sources. Missing or invalid cover URLs use the usual album-art fallback.

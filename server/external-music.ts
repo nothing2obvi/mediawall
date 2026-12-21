@@ -97,7 +97,7 @@ export class ExternalMusicReceiver {
       additional.submission_client
     );
     const source = normalizeExternalMusicSource(sourceName);
-    const albumArtUrl = firstString(
+    const albumArtUrl = firstArtworkUrl(
       additional.release_image_url,
       additional.album_art_url,
       additional.albumart,
@@ -251,4 +251,17 @@ function removeEmpty(input: Record<string, unknown>) {
       && (!isObject(value) || Object.keys(value).length > 0)
     )
   );
+}
+
+// Keep source URLs intact, but don't let malformed artwork suppress fallback.
+function firstArtworkUrl(...values: unknown[]) {
+  for (const value of values) {
+    const candidate = readString(value);
+    if (!candidate) continue;
+    try {
+      const url = new URL(candidate);
+      if ((url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password) return candidate;
+    } catch { /* Try the next supplied artwork field. */ }
+  }
+  return undefined;
 }

@@ -108,3 +108,24 @@ test('new source icons use known aliases and exact custom names, not fuzzy match
  for(const [name,key] of Object.entries({'WebScrobbler':'webscrobbler','Libre.fm':'librefm','Last.fm':'lastfm','Icecast':'icecast','Google Cast':'google-cast','Chromecast':'google-cast','AzuraCast':'azuracast','LMS':'lms'}))assert.equal(externalServiceKey(name),key);
  assert.equal(externalServiceKey('notspotify'),undefined);assert.equal(externalServiceKey('https://spotify.com.evil.test'),undefined);assert.equal(externalIconKey('My Server'),'my-server');
 });
+
+test("Jellyfin trailers never enter playback candidates, while their parent media and other extras remain eligible", async t => {
+  const cfg=fixture();cfg.jellyfin.url="http://jellyfin.test";cfg.jellyfin.api_key="test";
+  const space=cfg.spaces.livingroom;space.source_user="All";
+  const items=[
+    {Id:"local",Type:"Trailer",Name:"Local preview"},
+    {Id:"remote",Type:"Trailer",Name:"Remote preview",LocationType:"Remote"},
+    {Id:"extra",Type:"Video",ExtraType:"Trailer",Name:"Preview"},
+    {Id:"movie",Type:"Movie",Name:"Movie",TrailerCount:3,LocalTrailerCount:1},
+    {Id:"title",Type:"Movie",Name:"Trailer Park Boys"},
+    {Id:"featurette",Type:"Video",ExtraType:"BehindTheScenes",Name:"Making of"},
+    {Id:"audio",Type:"Audio",Name:"Trailer"}
+  ];
+  t.mock.method(globalThis,"fetch",async()=>Response.json(items.map(item=>({Id:item.Id,UserName:"bob-jellyfin",NowPlayingItem:item}))));
+  const client=new JellyfinClient(cfg);
+  const library=t.mock.method(client as any,"nowPlayingLibraryName",async()=>"Movies");
+  const construct=t.mock.method(client as any,"nowPlayingFromSession",async(session:any)=>playing(session.NowPlayingItem.Id));
+  assert.deepEqual((await client.activePlaybacks(space)).map(result=>result.user),["movie","title","featurette","audio"]);
+  assert.equal(construct.mock.callCount(),4);
+  assert.equal(library.mock.callCount(),4,"trailers are filtered before artwork/library lookups");
+});

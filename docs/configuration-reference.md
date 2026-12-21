@@ -53,7 +53,7 @@ Library images are scanned at startup and when files change. Scheduled scans als
 | --- | --- | --- | --- | --- |
 | `enabled` | Enables scheduled artwork scans and preloads cached images. | `true` | No | Includes Jellyfin, Subsonic/local artwork, and Library. Library file-change detection still works when this is off. |
 | `directory` | Cache directory. | `/app/data/grid-cache` | No | Mount `/app/data` to persist it. |
-| `ttl_days` | How long cached images stay fresh. | `30` | No | Stale cached images are refreshed by scans. |
+| `ttl_days` | How long cached images stay fresh. | `30` | No | Stale cached images are refreshed by scans. Background scans yield to display updates and reuse images shared by multiple spaces. |
 | `scan_on_startup` | Runs a scan after startup. | `true` | No | Useful after container restarts. |
 | `cron.enabled` | Enables scheduled scans. | `true` | No | Uses a standard five-field cron expression. |
 | `cron.expression` | Scan schedule. | `0 3 * * *` | No | Local container/system time. |
@@ -221,7 +221,8 @@ spaces:
 | `session_cleanup.missing_after_seconds` | Keeps sessions visible through short playback gaps. | `5` | No | Prevents flicker to the fallback screen between tracks or episodes. Set to `0` to disable for ordinary sessions. Live TV uses its own short delay to allow channel changes. |
 | `session_timer.enabled` | Shows the countdown ring. | `true` | No | Only meaningful when multiple active sessions are cycling. |
 | `session_timer.size` | Countdown ring diameter. | `42` | No | Pixels. |
-| `session_count.mode` | Session counter style. | `small` | No | `small` keeps the existing `2 of 4` counter; `large` shows only `2` in larger text centered beneath the timer. Use YAML `false` to hide the counter. Independent from the timer ring. |
+| `session_count.mode` | Session counter style. | `small` | No | `small` keeps the existing `2 of 4` counter; `large` shows the total, `4` in larger text centered beneath the timer. Use YAML `false` to hide the counter. Independent from the timer ring. |
+| `session_count.font_size` | Counter font size in pixels, for either mode. | `13` for small; `32` for large | No | Suggested sizes: `13` for small and `32` for large. Omit it to use the selected mode's default. |
 | `user_transition.enabled` | Shows a user-intro screen the first time a session becomes visible. | `true` | No | It does not repeat when session cycling comes back to that same session. The sound starts at this same visible-session moment when sounds are enabled and allowed. |
 | `user_transition.duration_seconds` | User-intro duration. | `5` | No | Separate from the normal session display interval. |
 | `user_transition.background_color` | User-intro background color. | `#000000` | No | Use a hex color. |
@@ -444,4 +445,4 @@ Under `spaces.<space>.display.music_video_indicator`, `enabled` defaults to `tru
 
 ### Session counter migration
 
-`now_playing.session_count.mode` replaces the deprecated `enabled`/`font_size` interface. Use `small` (default), `large`, or YAML `false` to hide it. Legacy `enabled: true` maps to `small`; `enabled: false` remains hidden unless an explicit `mode` overrides it. Existing `font_size` values still apply to `small`, so old sizing is preserved. `large` uses its own 32px size. New configs can omit it: small uses 13px and large uses 32px. Legacy settings log one concise migration notice per space when configuration loads, not on each playback update. No settings were removed.
+Use `now_playing.session_count.mode: small` (default), `large`, or YAML `false` to hide the counter. `font_size` applies to either visible mode; suggested sizes are 13px for small and 32px for large. If omitted, the selected mode uses that size automatically. The old `enabled` switch still works and logs a migration notice; an explicit `mode` takes priority.
